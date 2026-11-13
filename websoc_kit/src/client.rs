@@ -20,10 +20,6 @@ impl WebsocKitClient {
     /// # Errors
     ///
     /// TODO
-    #[expect(
-        clippy::result_large_err,
-        reason = "boxing tungstenite::Error in WebsocKitError is a breaking change"
-    )]
     pub async fn new(url: &str) -> WebsocKitResult<Self> {
         let (ws_stream, _) = connect_async(url).await?;
         info!("WebSocket handshake has been successfully completed");
@@ -39,30 +35,22 @@ impl WebsocKitClient {
     /// # Errors
     ///
     /// TODO
-    #[expect(
-        clippy::result_large_err,
-        reason = "boxing tungstenite::Error in WebsocKitError is a breaking change"
-    )]
     pub async fn send_message(&self, message: Vec<u8>) -> WebsocKitResult<()> {
         let mut writer = self.writer.lock().await;
-        writer.send(Message::Binary(message)).await?;
+        writer.send(Message::Binary(message.into())).await?;
         Ok(())
     }
 
     /// # Errors
     ///
     /// TODO
-    #[expect(
-        clippy::result_large_err,
-        reason = "boxing tungstenite::Error in WebsocKitError is a breaking change"
-    )]
     pub async fn read_message(&self) -> WebsocKitResult<Option<Vec<u8>>> {
         let mut reader = self.reader.lock().await;
         match reader.next().await {
             Some(Ok(message)) => {
                 match message {
                     // valid
-                    Message::Binary(binary) => Ok(Some(binary)),
+                    Message::Binary(binary) => Ok(Some(binary.into())),
                     Message::Close(close) => {
                         close.map_or_else(
                             || {
@@ -80,7 +68,7 @@ impl WebsocKitClient {
                         // terminate the connection for not sending binary
                         Err(WebsocKitError::TextMessagesNotAllowed(
                             Uuid::nil().into(), // ConnectionId only makes sense in the context of WebsocKitManager
-                            invalid_text_message,
+                            invalid_text_message.to_string(),
                         ))
                     }
                     Message::Ping(_ping) => {

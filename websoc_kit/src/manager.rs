@@ -1,6 +1,9 @@
 use std::{collections::HashMap, sync::Arc};
 
-use axum::extract::ws::{Message, WebSocket};
+use axum::{
+    body::Bytes,
+    extract::ws::{Message, WebSocket},
+};
 use futures::{
     SinkExt, StreamExt,
     stream::{SplitSink, SplitStream},
@@ -34,6 +37,10 @@ impl WebsocKitManager {
 
     /// Splits the given Websocket connection into a sender/receiver, tracks the connection via an ID,
     /// listens for incoming socket packets, cleans up connection data once connection is lost.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WebsocKitError::TextMessagesNotAllowed`] if the client sends a text message.
     #[instrument(skip_all)]
     pub async fn handle_new_websocket(
         self: &Arc<Self>,
@@ -95,7 +102,7 @@ impl WebsocKitManager {
                         .payload_listener_tx
                         .send(WebsocKitMessage {
                             connection_id,
-                            payload: binary,
+                            payload: binary.into(),
                         })
                         .await
                     {
@@ -121,7 +128,7 @@ impl WebsocKitManager {
                     // terminate the connection for not sending binary
                     return Err(WebsocKitError::TextMessagesNotAllowed(
                         connection_id,
-                        invalid_text_message,
+                        invalid_text_message.to_string(),
                     ));
                 }
                 Message::Ping(_ping) => {
@@ -138,6 +145,10 @@ impl WebsocKitManager {
     }
 
     /// Send a payload to multiple websocket.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WebsocKitError::ConnectionDoesNotExist`] if a given connection ID is not tracked.
     #[instrument(skip_all)]
     pub async fn send_payload(
         &self,
@@ -149,6 +160,9 @@ impl WebsocKitManager {
             warn!("attempted to send payload to zero websockets: {payload:?}");
             return Ok(());
         }
+
+        // convert once; cloning `Bytes` per connection is a cheap reference-count bump
+        let payload_bytes: Bytes = Bytes::from(payload.clone());
 
         // loop over all the given Connection IDs
         // TODO - create JoinHandles via tokio::spawn() to parallelize?
@@ -165,7 +179,7 @@ impl WebsocKitManager {
             match outgoing_payload_sender
                 .write()
                 .await
-                .send(Message::Binary(payload.clone()))
+                .send(Message::Binary(payload_bytes.clone()))
                 .await
             {
                 Ok(()) => {
@@ -183,6 +197,11 @@ impl WebsocKitManager {
         Ok(())
     }
 
+    /// Send a payload to every tracked websocket.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WebsocKitError::ConnectionDoesNotExist`] if a connection disappears while sending.
     #[instrument(skip_all)]
     pub async fn send_payload_to_all_connections(&self, payload: Vec<u8>) -> WebsocKitResult<()> {
         let all_connection_ids: Vec<ConnectionId> =
@@ -190,6 +209,11 @@ impl WebsocKitManager {
         self.send_payload(all_connection_ids, payload).await
     }
 
+    /// Send a payload to every websocket subscribed to the given subscription.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WebsocKitError::ConnectionDoesNotExist`] if a subscriber is no longer connected.
     #[instrument(skip_all)]
     pub async fn send_payload_to_subscribers(
         &self,

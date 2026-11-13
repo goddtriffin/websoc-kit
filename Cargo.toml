@@ -3,9 +3,9 @@ members = ["websoc_kit"]
 resolver = "3"
 
 [workspace.package]
-version = "0.0.2"
+version = "0.1.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.100"
 authors = ["Todd Everett Griffin <tgriffin115@gmail.com>"]
 readme = "README.md"
 repository = "https://github.com/goddtriffin/websoc-kit"
@@ -20,14 +20,14 @@ categories = [
   "api-bindings",
   "asynchronous",
 ]
-include = ["**/*.rs", "Cargo.toml", ".clippy.toml", "LICENSE", "README.md"]
+include = ["**/*.rs", "Cargo.toml", "LICENSE", "README.md"]
 
 [workspace.lints.rust]
 unsafe_code = { level = "forbid", priority = 0 }
+unfulfilled_lint_expectations = { level = "forbid", priority = 1 }
+unused = { level = "deny", priority = -1 }
 
 [workspace.lints.clippy]
-multiple_crate_versions = { level = "allow", priority = 1 }
-nursery = { level = "allow", priority = 1 }
 all = { level = "deny", priority = -1 }
 correctness = { level = "deny", priority = -1 }
 suspicious = { level = "deny", priority = -1 }
@@ -36,36 +36,42 @@ complexity = { level = "deny", priority = -1 }
 perf = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }
 cargo = { level = "deny", priority = -1 }
+nursery = { level = "allow", priority = 0 }
+allow_attributes = { level = "forbid", priority = 1 }
+multiple_crate_versions = { level = "allow", priority = 1 }
+
+[workspace.lints.cargo]
+correctness = { level = "deny", priority = -1 }
+suspicious = { level = "deny", priority = -1 }
+style = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+manual_readme = { level = "allow", priority = 1 }
 
 [workspace.dependencies]
 # tokio
-tokio = { version = "1.43.0", features = ["full", "tracing"] }
+tokio = { version = "1.54.1", features = ["full", "tracing"] }
 
 # futures
-futures = "0.3.31"
-futures-util = { version = "0.3.31", default-features = false, features = [
+futures = "0.3.34"
+futures-util = { version = "0.3.34", default-features = false, features = [
   "sink",
   "std",
 ] }
 
 # axum
-axum = { version = "0.7.9", features = [
+axum = { version = "0.8.9", features = [
   "ws",
   "multipart",
   "tracing",
   "macros",
   "tokio",
 ] }
-axum-extra = "0.9.6"
-tower = { version = "0.5.2", features = ["full"] }
-tower-http = { version = "0.6.2", features = ["full"] }
 
 # websockets
-tokio-tungstenite = "0.24.0"
+tokio-tungstenite = "0.30.0"
 
 # tracing
-tracing = "0.1.41"
-tracing-subscriber = { version = "0.3.19", features = ["env-filter"] }
+tracing = "0.1.44"
 
 # uuid
-uuid = { version = "1.14.0", features = ["v4", "fast-rng", "serde"] }
+uuid = { version = "1.29.2", features = ["v4", "fast-rng", "serde"] }
